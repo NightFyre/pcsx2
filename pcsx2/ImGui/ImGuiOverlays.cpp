@@ -1114,6 +1114,14 @@ __ri void ImGuiManager::DrawInputsOverlay(float scale, float margin, float spaci
 				break;
 
 				case InputBindingInfo::Type::Motor:
+				{
+					const auto [large_intensity, small_intensity] = InputManager::GetPadVibrationIntensity(slot);
+					const float intensity = (bi.bind_index == 0) ? large_intensity : small_intensity;
+					if (intensity > 0.0f)
+						text.append_format(" {}", (bi.bind_index == 0) ? ICON_PF_CONTROLLER_VIBRATION : ICON_PF_REZ_VIBRATOR);
+				}
+				break;
+
 				case InputBindingInfo::Type::Macro:
 				case InputBindingInfo::Type::Unknown:
 				default:
@@ -1167,6 +1175,13 @@ __ri void ImGuiManager::DrawInputsOverlay(float scale, float margin, float spaci
 				break;
 
 				case InputBindingInfo::Type::Motor:
+				{
+					const auto [large_intensity, small_intensity] = InputManager::GetPadVibrationIntensity(Pad::NUM_CONTROLLER_PORTS + port);
+					const float intensity = (bi.bind_index == 0) ? large_intensity : small_intensity;
+					if (intensity > 0.0f)
+						text.append_format(" {}", (bi.bind_index == 0) ? ICON_PF_CONTROLLER_VIBRATION : ICON_PF_REZ_VIBRATOR);
+				}
+				break;
 				case InputBindingInfo::Type::Macro:
 				case InputBindingInfo::Type::Unknown:
 				default:
@@ -1464,19 +1479,9 @@ void SaveStateSelectorUI::RefreshList(const std::string& serial, u32 crc)
 
 void SaveStateSelectorUI::Clear()
 {
-	// called on CPU thread at shutdown, textures should already be deleted, unless running
-	// big picture UI, in which case we have to delete them here...
+	// called on CPU thread at shutdown, textures should already be deleted
 	for (ListEntry& li : s_slots)
-	{
-		if (li.preview_texture)
-		{
-			MTGS::RunOnGSThread([tex = li.preview_texture.release()]() {
-				g_gs_device->Recycle(tex);
-			});
-		}
-
 		li = {};
-	}
 
 	s_current_slot.store(0, std::memory_order_release);
 }

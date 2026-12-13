@@ -1420,13 +1420,14 @@ public:
 		bool depth_feedback       : 1; ///< Depth feedback loops can be done with DS directly (otherwise need to copy to separate RT).  Implies `feedback_loops`.
 		bool aa1                  : 1; ///< Supports the GS AA1 feature.
 		bool rov                  : 1; ///< Supports rasterizer ordered views for both depth and color.
-		bool copyless_ds_as_rt    : 1; ///< Supports DS as RT without any copies.
 		FeatureSupport()
 		{
 			memset(this, 0, sizeof(*this));
 		}
 		/// Supports feedback loops through either texture barriers or rt copies.
 		bool feedback_loops() const { return texture_barrier || multidraw_fb_copy; }
+		/// Supports fraembuffer fetch directly on depth textures.
+		bool framebuffer_fetch_depth() const { return framebuffer_fetch && depth_feedback; }
 	};
 
 	struct MultiStretchRect
@@ -1554,7 +1555,6 @@ public:
 		
 	void SetColorClipTexture(GSTexture* tex) { m_colclip_rt = tex; }
 
-	bool IsDSAsRTActive() const { return m_ds_as_rt; }
 	/// Create a temporary color clone of depth for depth feedback
 	virtual void BeginDSAsRT(GSTexture* ds, const GSVector4i& drawarea);
 	void InvalidateDSAsRT(GSTexture* ds);

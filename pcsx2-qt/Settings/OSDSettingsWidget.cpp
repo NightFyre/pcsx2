@@ -39,7 +39,7 @@ OSDSettingsWidget::OSDSettingsWidget(SettingsWindow* settings_dialog, QWidget* p
 	connect(m_ui.messagesPos, &QComboBox::currentIndexChanged, this, &OSDSettingsWidget::onMessagesPosChanged);
 	connect(m_ui.performancePos, &QComboBox::currentIndexChanged, this, &OSDSettingsWidget::onPerformancePosChanged);
 	connect(m_ui.browseOsdFontPath, &QPushButton::clicked, this, &OSDSettingsWidget::onBrowseOsdFontPathClicked);
-	connect(m_ui.clearOsdFontPath, &QPushButton::clicked, this, &OSDSettingsWidget::onClearOsdFontPathClicked);
+	connect(m_ui.resetOsdFontPath, &QToolButton::clicked, this, &OSDSettingsWidget::onResetOsdFontPathClicked);
 	connect(m_ui.selectAllButton, &QPushButton::clicked, this, &OSDSettingsWidget::onSelectAllClicked);
 	connect(m_ui.deselectAllButton, &QPushButton::clicked, this, &OSDSettingsWidget::onDeselectAllClicked);
 	onMessagesPosChanged();
@@ -48,9 +48,8 @@ OSDSettingsWidget::OSDSettingsWidget(SettingsWindow* settings_dialog, QWidget* p
 	//////////////////////////////////////////////////////////////////////////
 	// OSD Settings
 	//////////////////////////////////////////////////////////////////////////
-	SettingWidgetBinder::BindWidgetToFloatSetting(sif, m_ui.scale, "EmuCore/GS", "OsdScale", 100.0f);
-	SettingWidgetBinder::BindWidgetToFloatSetting(sif, m_ui.scale, "EmuCore/GS", "OsdScale", 100.0f);
-	SettingWidgetBinder::BindWidgetToFloatSetting(sif, m_ui.margin, "EmuCore/GS", "OsdMargin", 10.0f);
+	SettingWidgetBinder::BindWidgetToFloatSetting(sif, m_ui.scale, m_ui.resetScale, "EmuCore/GS", "OsdScale", 100.0f);
+	SettingWidgetBinder::BindWidgetToFloatSetting(sif, m_ui.margin, m_ui.resetMargin, "EmuCore/GS", "OsdMargin", 10.0f);
 	loadOsdFontPathSetting();
 	SettingWidgetBinder::BindWidgetToIntSetting(sif, m_ui.messagesPos, "EmuCore/GS", "OsdMessagesPos", static_cast<int>(OsdOverlayPos::TopLeft));
 	SettingWidgetBinder::BindWidgetToIntSetting(sif, m_ui.performancePos, "EmuCore/GS", "OsdPerformancePos", static_cast<int>(OsdOverlayPos::TopRight));
@@ -194,7 +193,7 @@ void OSDSettingsWidget::onBrowseOsdFontPathClicked()
 	m_font_picker->show();
 }
 
-void OSDSettingsWidget::onClearOsdFontPathClicked()
+void OSDSettingsWidget::onResetOsdFontPathClicked()
 {
 	saveOsdFontPathSetting(QString());
 }
@@ -251,6 +250,7 @@ void OSDSettingsWidget::onPerformancePosChanged()
 	m_ui.showUsageCPU->setEnabled(enabled);
 	m_ui.showUsageGPU->setEnabled(enabled);
 	m_ui.showStatsGPU->setEnabled(enabled);
+	m_ui.showGPUShadersStats->setEnabled(enabled);
 	m_ui.showStatusIndicators->setEnabled(enabled);
 	m_ui.showFrameTimes->setEnabled(enabled);
 	m_ui.showHardwareInfo->setEnabled(enabled);
@@ -274,6 +274,7 @@ void OSDSettingsWidget::setAllCheckboxes(bool checked)
 		m_ui.showUsageCPU,
 		m_ui.showUsageGPU,
 		m_ui.showStatsGPU,
+		m_ui.showGPUShadersStats,
 		m_ui.showFrameTimes,
 		m_ui.showHardwareInfo,
 		m_ui.showVersion,
@@ -288,7 +289,6 @@ void OSDSettingsWidget::setAllCheckboxes(bool checked)
 #ifdef _WIN32
 	m_ui.showDebugGPU->setChecked(checked);
 #endif
-
 	// Keep these checked
 	m_ui.showStatusIndicators->setChecked(true);
 	m_ui.showVideoCapture->setChecked(true);

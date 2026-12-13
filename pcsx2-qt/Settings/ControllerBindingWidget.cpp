@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0+
 
 #include <QtCore/QDir>
+#include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QInputDialog>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QMessageBox>
 #include <QtWidgets/QScrollArea>
+#include <QtWidgets/QToolButton>
 #include <algorithm>
 #include <array>
 #include "fmt/format.h"
@@ -120,7 +122,11 @@ void ControllerBindingWidget::onTypeChanged()
 	m_ui.settings->setEnabled(has_settings);
 	m_ui.macros->setEnabled(has_macros);
 
-	if (cinfo->type == Pad::ControllerType::DualShock2)
+	if (cinfo->type == Pad::ControllerType::DualShock1)
+	{
+		m_bindings_widget = ControllerBindingWidget_DualShock1::createInstance(this);
+	}
+	else if (cinfo->type == Pad::ControllerType::DualShock2)
 	{
 		m_bindings_widget = ControllerBindingWidget_DualShock2::createInstance(this);
 	}
@@ -162,6 +168,7 @@ void ControllerBindingWidget::onTypeChanged()
 	}
 
 	updateHeaderToolButtons();
+	QtUtils::IgnoreWheelUnlessFocused(this);
 
 	// no need to do this on first init, only changes
 	if (!is_initializing)
@@ -399,9 +406,9 @@ ControllerMacroEditWidget::ControllerMacroEditWidget(ControllerMacroWidget* pare
 	}
 
 	ControllerSettingWidgetBinder::BindWidgetToInputProfileNormalized(
-		dialog->getProfileSettingsInterface(), m_ui.pressure, section, fmt::format("Macro{}Pressure", index + 1u), 100.0f, 1.0f);
+		dialog->getProfileSettingsInterface(), m_ui.pressure, m_ui.resetPressure, section, fmt::format("Macro{}Pressure", index + 1u), 100.0f, 1.0f);
 	ControllerSettingWidgetBinder::BindWidgetToInputProfileNormalized(
-		dialog->getProfileSettingsInterface(), m_ui.deadzone, section, fmt::format("Macro{}Deadzone", index + 1u), 100.0f, 0.0f);
+		dialog->getProfileSettingsInterface(), m_ui.deadzone, m_ui.resetDeadzone, section, fmt::format("Macro{}Deadzone", index + 1u), 100.0f, 0.0f);
 	connect(m_ui.pressure, &QSlider::valueChanged, this, &ControllerMacroEditWidget::onPressureChanged);
 	connect(m_ui.deadzone, &QSlider::valueChanged, this, &ControllerMacroEditWidget::onDeadzoneChanged);
 	onPressureChanged();
@@ -637,10 +644,18 @@ void ControllerCustomSettingsWidget::createSettingWidgets(const char* translatio
 					sb->setPrefix(prefix);
 					sb->setSuffix(suffix);
 				}
+				QToolButton* reset_button = new QToolButton(widget_parent);
+				reset_button->setToolTip(tr("Reset"));
+				reset_button->setIcon(QIcon::fromTheme(QStringLiteral("restart-line")));
 				ControllerSettingWidgetBinder::BindWidgetToInputProfileInt(
-					sif, sb, m_config_section, std::move(key_name), si.IntegerDefaultValue());
+					sif, sb, reset_button, m_config_section, std::move(key_name), si.IntegerDefaultValue());
+
+				QHBoxLayout* hbox = new QHBoxLayout();
+				hbox->addWidget(sb, 1);
+				hbox->addWidget(reset_button);
+
 				layout->addWidget(new QLabel(qApp->translate(translation_ctx, si.display_name), widget_parent), current_row, 0);
-				layout->addWidget(sb, current_row, 1, 1, 3);
+				layout->addLayout(hbox, current_row, 1, 1, 3);
 				current_row++;
 			}
 			break;
@@ -676,10 +691,18 @@ void ControllerCustomSettingsWidget::createSettingWidgets(const char* translatio
 					sb->setSuffix(suffix);
 				}
 
+				QToolButton* reset_button = new QToolButton(widget_parent);
+				reset_button->setToolTip(tr("Reset"));
+				reset_button->setIcon(QIcon::fromTheme(QStringLiteral("restart-line")));
 				ControllerSettingWidgetBinder::BindWidgetToInputProfileFloat(
-					sif, sb, m_config_section, std::move(key_name), si.FloatDefaultValue(), si.multiplier);
+					sif, sb, reset_button, m_config_section, std::move(key_name), si.FloatDefaultValue(), si.multiplier);
+
+				QHBoxLayout* hbox = new QHBoxLayout();
+				hbox->addWidget(sb, 1);
+				hbox->addWidget(reset_button);
+
 				layout->addWidget(new QLabel(qApp->translate(translation_ctx, si.display_name), widget_parent), current_row, 0);
-				layout->addWidget(sb, current_row, 1, 1, 3);
+				layout->addLayout(hbox, current_row, 1, 1, 3);
 				current_row++;
 			}
 			break;
@@ -906,6 +929,28 @@ void ControllerBindingWidget_Base::initBindingWidgets()
 	}
 }
 
+ControllerBindingWidget_DualShock1::ControllerBindingWidget_DualShock1(ControllerBindingWidget* parent)
+	: ControllerBindingWidget_Base(parent)
+{
+	m_ui.setupUi(this);
+	initBindingWidgets();
+}
+
+ControllerBindingWidget_DualShock1::~ControllerBindingWidget_DualShock1()
+{
+}
+
+QIcon ControllerBindingWidget_DualShock1::getIcon() const
+{
+	return QIcon::fromTheme("controller-line");
+}
+
+ControllerBindingWidget_Base* ControllerBindingWidget_DualShock1::createInstance(ControllerBindingWidget* parent)
+{
+	return new ControllerBindingWidget_DualShock1(parent);
+}
+
+
 ControllerBindingWidget_DualShock2::ControllerBindingWidget_DualShock2(ControllerBindingWidget* parent)
 	: ControllerBindingWidget_Base(parent)
 {
@@ -1128,6 +1173,7 @@ void USBDeviceWidget::populatePages()
 	}
 
 	updateHeaderToolButtons();
+	QtUtils::IgnoreWheelUnlessFocused(this);
 }
 
 void USBDeviceWidget::onTypeChanged()

@@ -52,6 +52,7 @@ using ImGuiFullscreen::BeginFullscreenWindow;
 using ImGuiFullscreen::BeginHorizontalMenu;
 using ImGuiFullscreen::BeginMenuButtons;
 using ImGuiFullscreen::BeginNavBar;
+using ImGuiFullscreen::BeginSidebar;
 using ImGuiFullscreen::CenterImage;
 using ImGuiFullscreen::CloseChoiceDialog;
 using ImGuiFullscreen::CloseFileSelector;
@@ -61,6 +62,7 @@ using ImGuiFullscreen::EndFullscreenWindow;
 using ImGuiFullscreen::EndHorizontalMenu;
 using ImGuiFullscreen::EndMenuButtons;
 using ImGuiFullscreen::EndNavBar;
+using ImGuiFullscreen::EndSidebar;
 using ImGuiFullscreen::EnumChoiceButton;
 using ImGuiFullscreen::FloatingButton;
 using ImGuiFullscreen::FocusResetType;
@@ -93,6 +95,7 @@ using ImGuiFullscreen::LAYOUT_MENU_BUTTON_X_PADDING;
 using ImGuiFullscreen::LAYOUT_MENU_BUTTON_Y_PADDING;
 using ImGuiFullscreen::LAYOUT_SCREEN_HEIGHT;
 using ImGuiFullscreen::LAYOUT_SCREEN_WIDTH;
+using ImGuiFullscreen::LAYOUT_SIDEBAR_WIDTH;
 using ImGuiFullscreen::LayoutScale;
 using ImGuiFullscreen::LoadSvgTexture;
 using ImGuiFullscreen::LoadTexture;
@@ -119,6 +122,8 @@ using ImGuiFullscreen::ResetFocusHere;
 using ImGuiFullscreen::RightAlignNavButtons;
 using ImGuiFullscreen::SetFullscreenFooterText;
 using ImGuiFullscreen::ShowToast;
+using ImGuiFullscreen::SidebarItem;
+using ImGuiFullscreen::SidebarState;
 using ImGuiFullscreen::SvgScaling;
 using ImGuiFullscreen::ThreeWayToggleButton;
 using ImGuiFullscreen::ToggleButton;
@@ -139,6 +144,7 @@ using ImGuiFullscreen::UISecondaryTextColor;
 using ImGuiFullscreen::UISecondaryWeakColor;
 using ImGuiFullscreen::UITextHighlightColor;
 using ImGuiFullscreen::UITextShadowColor;
+using ImGuiFullscreen::UpdateSidebarFocus;
 using ImGuiFullscreen::WantsToCloseMenu;
 
 namespace FullscreenUI
@@ -181,12 +187,31 @@ namespace FullscreenUI
 		Folders,
 		Achievements,
 		Controller,
-		Hotkey,
 		Advanced,
 		Patches,
 		Cheats,
 		GameFixes,
 		Count
+	};
+
+	enum class ControllerCategory
+	{
+		Global,
+		Port,
+		USB,
+		Hotkeys,
+	};
+
+	enum class GraphicsCategory
+	{
+		Display,
+		Rendering,
+		HardwareFixes,
+		UpscalingFixes,
+		TextureReplacement,
+		PostProcessing,
+		MediaCapture,
+		Advanced,
 	};
 
 	enum class GameListView
@@ -415,6 +440,15 @@ namespace FullscreenUI
 	void DrawBIOSSettingsPage();
 	void DrawEmulationSettingsPage();
 	void DrawGraphicsSettingsPage(SettingsInterface* bsi, bool show_advanced_settings);
+	void DrawGraphicsDisplaySettings(SettingsInterface* bsi);
+	void DrawGraphicsRenderingSettings(SettingsInterface* bsi, bool is_hardware, bool hw_fixes_visible,
+		GSRendererType effective_renderer, u32 max_upscale_multiplier, bool supports_extended_upscales);
+	void DrawGraphicsHardwareFixesSettings(SettingsInterface* bsi);
+	void DrawGraphicsUpscalingFixesSettings(SettingsInterface* bsi);
+	void DrawGraphicsTextureReplacementSettings(SettingsInterface* bsi);
+	void DrawGraphicsPostProcessingSettings(SettingsInterface* bsi);
+	void DrawGraphicsMediaCaptureSettings(SettingsInterface* bsi);
+	void DrawGraphicsAdvancedSettings(SettingsInterface* bsi, GSRendererType effective_renderer, bool supports_extended_upscales);
 	void DrawOSDSettingsPage();
 	void DrawAudioSettingsPage();
 	void DrawMemoryCardSettingsPage();
@@ -422,6 +456,9 @@ namespace FullscreenUI
 	void DrawFoldersSettingsPage();
 	void DrawAchievementsSettingsPage();
 	void DrawControllerSettingsPage();
+	void DrawControllerGlobalSettings();
+	void DrawControllerPortSettings(u32 global_slot);
+	void DrawUSBPortSettings(u32 port);
 	void DrawHotkeySettingsPage();
 	void DrawAdvancedSettingsPage();
 	void DrawPatchesOrCheatsSettingsPage(bool cheats);
@@ -442,6 +479,10 @@ namespace FullscreenUI
 	void DoSaveInputProfile();
 	void DoSaveInputProfile(const std::string& name);
 	void DoResetSettings();
+
+	SidebarState* GetSidebarForPage(SettingsPage page);
+	bool BeginSidebarContent(const char* name, SidebarState& sidebar);
+	void EndSidebarContent();
 
 	bool DrawToggleSetting(SettingsInterface* bsi, const char* title, const char* summary, const char* section, const char* key,
 		bool default_value, bool enabled = true, bool allow_tristate = true, float height = ImGuiFullscreen::LAYOUT_MENU_BUTTON_HEIGHT,
@@ -510,13 +551,18 @@ namespace FullscreenUI
 	void DrawInputBindingWindow();
 	void DrawInputBindingButton(SettingsInterface* bsi, InputBindingInfo::Type type, const char* section, const char* name, const char* display_name, const char* icon_name, bool show_type = true);
 	void ClearInputBindingVariables();
-	void StartAutomaticBinding(u32 port);
+	void StartAutomaticBinding(u32 port, bool usb = false);
 	void DrawSettingInfoSetting(SettingsInterface* bsi, const char* section, const char* key, const SettingInfo& si,
 		const char* translation_ctx);
 	void OpenMemoryCardCreateDialog();
 	void DoCreateMemoryCard(std::string name, MemoryCardType type, MemoryCardFileType file_type, bool use_ntfs_compression = false);
 
 	inline SettingsPage s_settings_page = SettingsPage::Interface;
+	inline ControllerCategory s_controller_category = ControllerCategory::Global;
+	inline u32 s_controller_index = 0; // pad slot or USB port
+	inline SidebarState s_controller_sidebar;
+	inline GraphicsCategory s_graphics_category = GraphicsCategory::Display;
+	inline SidebarState s_graphics_sidebar;
 	inline std::unique_ptr<INISettingsInterface> s_game_settings_interface;
 	inline std::unique_ptr<GameList::Entry> s_game_settings_entry;
 	inline std::vector<std::pair<std::string, bool>> s_game_list_directories_cache;
@@ -537,5 +583,7 @@ namespace FullscreenUI
 	inline std::vector<std::pair<InputBindingKey, std::pair<float, float>>> s_input_binding_value_ranges;
 	inline Common::Timer s_input_binding_timer;
 	inline bool s_prefer_english_titles;
+	inline bool s_show_favorite_icons;
+	inline bool s_show_custom_settings_icons;
 
 } // namespace FullscreenUI
